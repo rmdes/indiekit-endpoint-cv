@@ -1,7 +1,7 @@
 {
   "cv": {
     "title": "Éditeur de CV",
-    "description": "Gérez les données de votre CV. Ces données peuvent être affichées sur votre page d'accueil via le plugin Constructeur de Page d'Accueil.",
+    "description": "Gérez les données de votre CV.",
     "saved": "Données du CV enregistrées avec succès.",
     "save": "Enregistrer les modifications",
     "lastUpdated": "Dernière mise à jour",

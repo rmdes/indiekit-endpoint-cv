@@ -256,6 +256,7 @@
 <header class="page-header">
   <h1 class="page-header__title">{{ __("cv.title") }}</h1>
   <p class="page-header__description">{{ __("cv.description") }}</p>
+  <p>This CV is public: <code>GET {{ cvEndpoint }}/data.json</code></p>
 </header>
 
 {% if request.query.saved %}

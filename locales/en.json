@@ -1,7 +1,7 @@
 {
   "cv": {
     "title": "CV Editor",
-    "description": "Manage your CV/resume data. This data can be displayed on your homepage via the Homepage Builder plugin.",
+    "description": "Manage your CV/resume data.",
     "saved": "CV data saved successfully.",
     "save": "Save Changes",
     "lastUpdated": "Last updated",

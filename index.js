@@ -2,11 +2,15 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { waitForReady } from "@rmdes/indiekit-startup-gate";
-
 import { dashboardController } from "./lib/controllers/dashboard.js";
 import { apiController } from "./lib/controllers/api.js";
 import { CV_BLOCKS } from "./lib/blocks.js";
+import {
+  getContentDirectory,
+  getCvData,
+  getDefaultCvData,
+  writeCvFile,
+} from "./lib/storage/cv.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -111,7 +115,7 @@ export default class CvEndpoint {
    * Public routes (no authentication required)
    */
   get routesPublic() {
-    // Public JSON API for Eleventy and homepage plugin
+    // The whole CV, for any website to read
     publicRouter.get("/data.json", apiController.getData);
 
     return publicRouter;
@@ -120,47 +124,33 @@ export default class CvEndpoint {
   init(Indiekit) {
     Indiekit.addEndpoint(this);
 
-    // Add MongoDB collection for CV data. (cvPageConfig is no longer written by
-    // this plugin — Phase 7 retired the bespoke page-builder; /cv now renders via
-    // a site-config page:cv composition. The legacy cvPageConfig Mongo data
-    // persists for the one-time site-config migration that seeds page:cv.)
+    // (cvPageConfig is no longer written by this plugin — Phase 7 retired the
+    // bespoke page-builder; /cv now renders via a site-config page:cv
+    // composition. The legacy cvPageConfig data persists for the one-time
+    // site-config migration that seeds page:cv.)
     Indiekit.addCollection("cvData");
 
     // Store config in application for controller access
-    Indiekit.config.application.cvConfig = this.options;
-    Indiekit.config.application.cvEndpoint = this.mountPath;
+    const { application } = Indiekit.config;
+    application.cvConfig = this.options;
+    application.cvEndpoint = this.mountPath;
 
-    // Store database getter for controller access
-    Indiekit.config.application.getCvDb = () => Indiekit.database;
-
-    // Write the CV data file for Eleventy on startup (deferred so the database
-    // connection is established first).
-    const app = Indiekit.config.application;
-    this._stopGate = waitForReady(
-      async () => {
-        // Write CV data file
-        try {
-          const { getCvData, getDefaultCvData, saveCvData, writeCvFile } = await import(
-            "./lib/storage/cv.js"
-          );
-          const data = (await getCvData(app)) || getDefaultCvData();
-          // Migrate old flat interests array to category-based format on startup
-          if (Array.isArray(data.interests)) {
-            console.log("[CV] Migrating interests from flat array to categories");
-            await saveCvData(app, data);
-          } else {
-            writeCvFile(app, data);
-          }
-          console.log("[CV] Initial data file written for Eleventy");
-        } catch (error) {
-          console.log("[CV] Deferred file write:", error.message);
-        }
-      },
-      { label: "CV" },
-    );
+    // Restore the data file for a site built from this server's content
+    // directory. The database opens after plugins initialise, so wait for it.
+    if (!getContentDirectory(application)) return;
+    this._restoreFile = setInterval(async () => {
+      if (!application.collections?.get("cvData")) return;
+      clearInterval(this._restoreFile);
+      try {
+        const data = await getCvData(application);
+        writeCvFile(application, data || getDefaultCvData());
+      } catch (error) {
+        console.error("[CV] Could not write data file:", error.message);
+      }
+    }, 5000);
   }
 
   destroy() {
-    this._stopGate?.();
+    clearInterval(this._restoreFile);
   }
 }

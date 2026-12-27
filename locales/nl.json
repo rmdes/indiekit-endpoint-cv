@@ -1,7 +1,7 @@
 {
   "cv": {
     "title": "CV-editor",
-    "description": "Beheer je CV-gegevens. Deze gegevens kunnen worden weergegeven op je homepage via de Homepage Builder-plugin.",
+    "description": "Beheer je CV-gegevens.",
     "saved": "CV-gegevens succesvol opgeslagen.",
     "save": "Wijzigingen opslaan",
     "lastUpdated": "Laatst bijgewerkt",

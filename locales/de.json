@@ -1,7 +1,7 @@
 {
   "cv": {
     "title": "Lebenslauf-Editor",
-    "description": "Verwalten Sie Ihre Lebenslaufdaten. Diese Daten können über das Homepage Builder Plugin auf Ihrer Startseite angezeigt werden.",
+    "description": "Verwalten Sie Ihre Lebenslaufdaten.",
     "saved": "Lebenslaufdaten erfolgreich gespeichert.",
     "save": "Änderungen speichern",
     "lastUpdated": "Zuletzt aktualisiert",
