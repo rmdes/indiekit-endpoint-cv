@@ -1,7 +1,7 @@
 {
   "cv": {
     "title": "Edytor CV",
-    "description": "Zarządzaj danymi swojego CV. Te dane mogą być wyświetlane na Twojej stronie głównej za pomocą wtyczki Homepage Builder.",
+    "description": "Zarządzaj danymi swojego CV.",
     "saved": "Dane CV zostały pomyślnie zapisane.",
     "save": "Zapisz zmiany",
     "lastUpdated": "Ostatnia aktualizacja",

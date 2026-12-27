@@ -1,7 +1,7 @@
 {
   "cv": {
     "title": "Editor de CV",
-    "description": "Gestiona los datos de tu currículum. Estos datos se pueden mostrar en tu página principal mediante el plugin Constructor de Página Principal.",
+    "description": "Gestiona los datos de tu currículum.",
     "saved": "Datos del CV guardados correctamente.",
     "save": "Guardar cambios",
     "lastUpdated": "Última actualización",

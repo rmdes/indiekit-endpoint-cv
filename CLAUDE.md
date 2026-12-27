@@ -2,13 +2,13 @@
 
 ## Package Overview
 
-`@rmdes/indiekit-endpoint-cv` is an Indiekit plugin that provides a CV/resume management system with an admin UI. It stores structured CV data in MongoDB and exposes it via a public JSON API for consumption by Eleventy templates and the homepage plugin.
+`@rmdes/indiekit-endpoint-cv` is an Indiekit plugin that provides a CV/resume management system with an admin UI. It stores structured CV data in Indiekit's database and publishes it at `/cv/data.json`, for any website to read. It adds no page to a website: themes do that.
 
 **Key Capabilities:**
 - Manage work experience, projects, skills, education, languages, and interests
 - CRUD operations with reordering support
-- Writes JSON file for Eleventy integration (triggers rebuild via file watcher)
-- Registers 5 homepage sections for dynamic homepage building
+- Also writes a JSON file for a site built on the same server, if the content directory exists
+- Declares 15 blocks for site-config (`lib/blocks.js`)
 - Public JSON API for frontend consumption
 
 **npm Package:** `@rmdes/indiekit-endpoint-cv`
@@ -41,18 +41,18 @@
 ### Data Flow
 
 ```
-Admin UI → MongoDB (cvData) → JSON File (/data/content/_data/cv.json) → Eleventy
-                            → Public API (/cv/data.json) → Homepage Plugin
+Admin UI → database (cvData) → Public API (/cv/data.json) → any website
+                             → JSON file (/app/data/content/_data/cv.json) → Eleventy on the same server
 ```
 
 1. User edits CV data via admin UI
-2. Data saved to MongoDB `cvData` collection (single document with ID "cv")
-3. On save, plugin writes JSON file to Eleventy content directory
-4. Eleventy file watcher detects change and rebuilds site
-5. Homepage plugin reads `/cv/data.json` to render CV sections
+2. Data saved to the `cvData` collection (single document with ID "cv")
+3. If the content directory exists, the plugin writes the JSON file there
+4. Eleventy's file watcher detects the change and rebuilds the site
+5. Any other website reads `/cv/data.json` when it builds
 6. Identity data reads from site-config (not CV plugin)
 
-### MongoDB Schema
+### Schema
 
 **cvData** (Single Document)
 ```javascript
@@ -101,7 +101,12 @@ Admin UI → MongoDB (cvData) → JSON File (/data/content/_data/cv.json) → El
       level: String             // "native", "fluent", "intermediate", "basic"
     }
   ],
-  interests: String[],          // Simple array of interests
+  interests: {
+    "Category Name": String[]   // Old versions saved a flat array; getCvData converts it
+  },
+  skillTypes, interestTypes: {
+    "Category Name": String     // "personal" or "work"
+  },
   lastUpdated: String           // ISO 8601 timestamp
 }
 ```
@@ -109,28 +114,30 @@ Admin UI → MongoDB (cvData) → JSON File (/data/content/_data/cv.json) → El
 ## Key Files
 
 ### Entry Point
-- **index.js** - Plugin class, route registration, homepage section registration
+- **index.js** - Plugin class, route registration
+- **lib/blocks.js** - Blocks for site-config
 
 ### Controllers
 - **lib/controllers/dashboard.js** - Admin UI, CRUD operations for all CV sections
 - **lib/controllers/api.js** - Public JSON API endpoint
 
 ### Storage
-- **lib/storage/cv.js** - MongoDB operations, JSON file writing
+- **lib/storage/cv.js** - Database operations, JSON file writing
 
 ## Configuration
 
 ### Plugin Options
 ```javascript
-new CvEndpoint({
+plugins: ["@rmdes/indiekit-endpoint-cv"],
+"@rmdes/indiekit-endpoint-cv": {
   mountPath: "/cv"  // Admin UI and API base path
-})
+}
 ```
 
 ### Environment/Deployment
-- Requires MongoDB (uses Indiekit's database connection)
-- Requires `contentDir` set in Indiekit application config (for JSON file writing)
-- On plugin init, writes initial CV data file after 2-second delay (ensures DB connection)
+- Requires a database, through any Indiekit adapter
+- The JSON file goes to `application.contentDir`, or `/app/data/content`. Neither is created: on a server without that directory, nothing is written.
+- When the directory exists, the file is restored at start, as soon as the database is open
 
 ## Routes
 
@@ -173,71 +180,20 @@ POST   /cv/skills/:category/delete  Delete skill category
 GET    /cv/data.json                Public JSON API (entire CV)
 ```
 
-## Homepage Plugin Integration
+## Blocks for site-config
 
-The plugin registers 5 homepage sections that can be added to the homepage via the homepage builder:
-
-### Registered Sections
-
-1. **cv-experience** - Work Experience Timeline
-   - ID: `cv-experience`
-   - Icon: briefcase
-   - Config: `maxItems`, `showHighlights`
-
-2. **cv-skills** - Skills by Category
-   - ID: `cv-skills`
-   - Icon: zap
-   - Config: None
-
-3. **cv-education** - Education & Languages
-   - ID: `cv-education`
-   - Icon: book
-   - Config: None
-
-4. **cv-projects-personal** - Personal Projects
-   - ID: `cv-projects-personal`
-   - Icon: folder
-   - Config: `maxItems`, `showTechnologies`
-
-5. **cv-projects-work** - Work Projects
-   - ID: `cv-projects-work`
-   - Icon: briefcase
-   - Config: `maxItems`, `showTechnologies`
-
-6. **cv-interests** - Interests
-   - ID: `cv-interests`
-   - Icon: heart
-   - Config: None
-
-### Section Configuration
-
-Each section exposes:
-```javascript
-{
-  id: String,              // Unique section ID
-  label: String,           // Display name in homepage builder
-  description: String,     // Help text
-  icon: String,            // Indiekit icon name
-  dataEndpoint: "/cv/data.json",  // Where to fetch data
-  defaultConfig: Object,   // Default config values
-  configSchema: Object     // Config form fields
-}
-```
-
-### How Homepage Plugin Discovers Sections
-
-The homepage plugin scans all loaded Indiekit plugins for a `homepageSections` getter. The CV plugin exports this getter (see `index.js` lines 53-152), which returns an array of section definitions.
+`get blocks()` returns the 15 blocks in `lib/blocks.js`, one per section and scope (`cv-experience`, `cv-experience-work`, …). `@rmdes/indiekit-endpoint-site-config` places them on a page; `indiekit-eleventy-theme` renders them from `cv.json`. Their ids are stored in site compositions: do not change them. Plain Indiekit ignores them.
 
 ## Data Storage Details
 
 ### Single Document Pattern
-- All CV data stored in ONE MongoDB document with fixed `_id: "cv"`
+- All CV data stored in ONE document with fixed `_id: "cv"`
 - No multi-user support (one CV per Indiekit instance)
 - Sections are arrays within the document
 - Skills is an object (key = category name, value = array of skills)
 
 ### JSON File Writing
-On every save, the plugin writes CV data to:
+If the content directory exists, every save also writes CV data to:
 ```
 {contentDir}/_data/cv.json
 ```
@@ -319,20 +275,15 @@ URL encoding is required for category names with special characters.
 
 ## Inter-Plugin Relationships
 
-### Homepage Plugin
-- **Provides:** 5 homepage sections via `homepageSections` getter
-- **Data Endpoint:** `/cv/data.json` for homepage plugin to fetch data
-- **Discovery:** Homepage plugin scans `plugin.homepageSections` for all loaded plugins
-
 ### Eleventy
 - **Integration:** Writes JSON file to `{contentDir}/_data/cv.json`
 - **Trigger:** Eleventy file watcher detects changes and rebuilds
 - **Usage:** Eleventy `_data/cv.js` reads JSON file for template rendering
 
 ### Data Dependencies
-- **Requires:** MongoDB connection via Indiekit
+- **Requires:** a database via Indiekit
 - **Creates Collection:** `cvData`
-- **Writes File:** `{contentDir}/_data/cv.json`
+- **Writes File:** `{contentDir}/_data/cv.json`, if `contentDir` exists
 
 ## Dependencies
 
@@ -346,13 +297,15 @@ URL encoding is required for category names with special characters.
 
 No external dependencies for parsing - all form handling is native Express.
 
-## Testing Notes
+## Database
 
-- **No test suite configured** (manual testing only)
-- Test CRUD for all sections (add, edit, delete, reorder)
-- Test JSON file writing (check `{contentDir}/_data/cv.json`)
-- Test public API endpoint (`/cv/data.json`)
-- Test homepage plugin integration (sections appear in homepage builder)
+Use only [Indiekit's Collection API](https://getindiekit.com/api/add-collection), through `application.collections.get("cvData")`, so that the plug-in works on MongoDB and SQLite. Never look for a database in `init()`: Indiekit opens it after plugins initialise.
+
+`data.json` answers 503 without a database. Never answer with an empty CV on an error: websites would publish it.
+
+## Testing
+
+`npm test`. `tests/support/database.js` is a strict in-memory Collection API: it throws on anything else.
 
 ## Common Tasks
 
@@ -361,12 +314,7 @@ No external dependencies for parsing - all form handling is native Express.
 2. Add CRUD routes in `index.js` (e.g., `POST /newsection/add`)
 3. Add controller methods in `lib/controllers/dashboard.js`
 4. Add form UI in admin template
-5. Optional: Register as homepage section in `index.js` `homepageSections` getter
-
-### Add a Homepage Section
-1. Add section definition to `homepageSections` array in `index.js`
-2. Include `dataEndpoint: "/cv/data.json"` so homepage plugin knows where to fetch data
-3. Define `defaultConfig` and `configSchema` for user configuration
+5. Optional: declare a block in `lib/blocks.js`
 
 ### Change JSON File Location
 - Modify `writeCvFile()` in `lib/storage/cv.js`
@@ -384,15 +332,6 @@ The plugin adds itself to Indiekit's navigation:
 
 - **Menu Item:** "CV" (requires database)
 - **Shortcut:** Briefcase icon in admin dashboard
-
-## Startup Gate
-
-This plugin uses `@rmdes/indiekit-startup-gate` to defer background tasks until the host signals readiness (after Eleventy build completes). This prevents resource contention during the build.
-
-**Deferred:** CV data file write + page config file write (for Eleventy)
-**Immediate:** Routes, indexes, collection registration
-
-See workspace CLAUDE.md for the full startup-gate pattern. Any new background tasks added to this plugin MUST be wrapped in `waitForReady()`.
 
 ## Security
 

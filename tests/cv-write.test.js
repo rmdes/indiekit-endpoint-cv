@@ -40,7 +40,7 @@ test("identical rewrite does NOT touch the file (the boot-rehydration case)", as
     writeCvFile(app, { _id: "cv", name: "Ada", lastUpdated: "2026-01-01T00:00:00.000Z" });
     const before = statSync(cvPath(app)).mtimeMs;
     await new Promise((r) => setTimeout(r, 20));
-    // Same document again, exactly as the startup gate replays it from Mongo.
+    // Same document again, exactly as each start replays it from the database.
     writeCvFile(app, { _id: "cv", name: "Ada", lastUpdated: "2026-01-01T00:00:00.000Z" });
     assert.equal(statSync(cvPath(app)).mtimeMs, before, "mtime moved — would trigger a full rebuild");
   } finally { cleanup(app); }

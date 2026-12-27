@@ -1,14 +1,10 @@
-# CV Endpoint for Indiekit
+# @rmdes/indiekit-endpoint-cv
 
-An Indiekit plugin that provides a CV/resume editor with admin UI, homepage integration, and public JSON API.
+CV endpoint for Indiekit. Keep your work experience, projects, skills, education, languages and interests in one place, and publish them as data.
 
-## Features
+The plug-in collects and publishes. It does not add a page to your website: your theme does that, whatever it is built with. See [Show it on your website](#show-it-on-your-website).
 
-- **Structured CV Management:** Work experience, projects, skills, education, languages, interests
-- **Admin UI:** Add, edit, delete, and reorder entries for all CV sections
-- **Homepage Integration:** Registers 5 homepage sections for dynamic homepage building
-- **Eleventy Integration:** Writes JSON file that triggers Eleventy rebuilds
-- **Public JSON API:** Read-only endpoint for frontend consumption
+The CV is public: anyone who knows the address can read it, whether or not your website shows it.
 
 ## Installation
 
@@ -21,281 +17,195 @@ npm install @rmdes/indiekit-endpoint-cv
 Add to your `indiekit.config.js`:
 
 ```javascript
-import CvEndpoint from "@rmdes/indiekit-endpoint-cv";
-
 export default {
-  plugins: [
-    new CvEndpoint({
-      mountPath: "/cv"  // Default, can be changed
-    })
-  ]
+  plugins: ["@rmdes/indiekit-endpoint-cv"],
 };
 ```
+
+| Option | Type | Description |
+| :--- | :--- | :--- |
+| `mountPath` | `string` | Path to the plug-in. _Optional_, defaults to `/cv`. |
 
 ## Requirements
 
 - **Indiekit:** `>=1.0.0-beta.25`
-- **MongoDB:** Required for data storage
-- **Optional:** `@rmdes/indiekit-endpoint-site-config` for homepage builder integration
+- **Database:** any [database adapter](https://getindiekit.com/api/add-collection) Indiekit offers
+- **Node.js:** `>=22.1`
 
 ## Usage
 
-### Admin UI
+Go to `/cv` on your Indiekit server to add, edit, delete and reorder entries. Drag entries to reorder them, then save the new order.
 
-Navigate to `/cv` in your Indiekit instance to access the CV editor. The dashboard shows all sections with inline add/edit/delete/reorder controls.
+Experience, projects, skills, education and interests each have a scope, `personal` or `work`, so that a website can show them apart.
 
-#### Sections
+## Data
 
-1. **Work Experience**
-   - Title, company, location
-   - Start/end dates (YYYY-MM format)
-   - Employment type (full-time, part-time, contract, etc.)
-   - Description and highlights (bullet points)
+`/cv/data.json` holds the whole CV. It answers with status 503 if the database cannot be reached, so that a site build stops instead of publishing an empty page.
 
-2. **Projects**
-   - Name, URL, description
-   - Technologies (comma-separated)
-   - Status (active, completed, archived)
-   - Project type (personal or work)
-   - Start/end dates
-
-3. **Skills**
-   - Grouped by category
-   - Add categories (e.g., "Languages", "Frameworks", "Tools")
-   - Each category contains comma-separated skills
-
-4. **Education**
-   - Degree, institution, location
-   - Start/end dates
-   - Description
-
-5. **Languages**
-   - Language name
-   - Proficiency level (native, fluent, intermediate, basic)
-
-6. **Interests**
-   - Simple comma-separated list
-
-### Public API
-
-**Get Full CV Data**
-```
-GET /cv/data.json
-```
-
-Returns:
 ```json
 {
-  "experience": [...],
-  "projects": [...],
-  "skills": {
-    "Languages": ["JavaScript", "Python"],
-    "Frameworks": ["React", "Express"]
-  },
-  "education": [...],
-  "languages": [...],
-  "interests": ["Photography", "Hiking"],
+  "experience": [
+    {
+      "title": "Senior Developer",
+      "company": "Example Inc",
+      "location": "Brussels",
+      "startDate": "2020-01",
+      "endDate": null,
+      "type": "full-time",
+      "experienceType": "work",
+      "description": "Building things",
+      "highlights": ["Led a team of 5", "Halved the build time"]
+    }
+  ],
+  "projects": [
+    {
+      "name": "My project",
+      "url": "https://example.com/project",
+      "description": "An open source project",
+      "technologies": ["Node.js", "SQLite"],
+      "status": "active",
+      "projectType": "personal",
+      "startDate": "2023-06",
+      "endDate": null
+    }
+  ],
+  "skills": { "Tools": ["Git", "Docker"] },
+  "skillTypes": { "Tools": "work" },
+  "education": [
+    {
+      "degree": "Computer Science",
+      "institution": "Example University",
+      "location": "Brussels",
+      "startDate": "2016-09",
+      "endDate": "2020-05",
+      "educationType": "personal",
+      "description": "Distributed systems"
+    }
+  ],
+  "languages": [{ "name": "Dutch", "level": "native" }],
+  "interests": { "Outdoors": ["Hiking"] },
+  "interestTypes": { "Outdoors": "personal" },
   "lastUpdated": "2026-02-13T10:30:00.000Z"
 }
 ```
 
-### Homepage Integration
+No `endDate` means the entry is current. A text field left blank is an empty string.
 
-If you have `@rmdes/indiekit-endpoint-site-config` installed, the CV plugin registers 5 homepage sections:
+## Show it on your website
 
-1. **Work Experience** (`cv-experience`)
-   - Config: Max items, show highlights toggle
+Read `data.json` when your site builds, and rebuild it on a schedule: saving the CV does not trigger a build the way publishing a post does. Replace `https://indiekit.example` with the address of your Indiekit server.
 
-2. **Skills** (`cv-skills`)
-   - Displays all skill categories
+The examples put the page at `/resume/`. If Indiekit and your website share one domain, `/cv` belongs to the plug-in. They show experience and skills; the other sections work the same way.
 
-3. **Education & Languages** (`cv-education`)
-   - Combined section
+### Eleventy
 
-4. **Personal Projects** (`cv-projects-personal`)
-   - Filters projects where `projectType === "personal"`
-   - Config: Max items, show technologies toggle
+`_data/cv.js`:
 
-5. **Work Projects** (`cv-projects-work`)
-   - Filters projects where `projectType === "work"`
-   - Config: Max items, show technologies toggle
-
-6. **Interests** (`cv-interests`)
-   - Simple list display
-
-These sections can be added to your homepage via the homepage builder UI and will automatically fetch data from `/cv/data.json`.
-
-### Eleventy Integration
-
-On every save, the plugin writes CV data to:
-```
-{contentDir}/.indiekit/cv.json
+```js
+export default async function () {
+  const response = await fetch("https://indiekit.example/cv/data.json");
+  if (!response.ok) throw new Error(`CV: ${response.status}`);
+  return response.json();
+}
 ```
 
-Your Eleventy site can read this file via `_data/cv.js`:
+`resume.njk`, in your content directory:
 
-```javascript
-import { readFileSync } from "fs";
-import { join } from "path";
+```njk
+---
+title: CV
+permalink: /resume/
+---
+<h2>Experience</h2>
+{% for job in cv.experience %}
+<h3>{{ job.title }}, {{ job.company }}</h3>
+<p>{{ job.startDate }} – {{ job.endDate or "present" }}</p>
+<p>{{ job.description }}</p>
+{% endfor %}
 
-const cvPath = join(process.cwd(), "content/.indiekit/cv.json");
-
-export default JSON.parse(readFileSync(cvPath, "utf-8"));
-```
-
-Then use in templates:
-```nunjucks
-{% for exp in cv.experience %}
-  <h3>{{ exp.title }} at {{ exp.company }}</h3>
-  <p>{{ exp.startDate }} - {{ exp.endDate or "Present" }}</p>
-  <p>{{ exp.description }}</p>
+<h2>Skills</h2>
+{% for category, items in cv.skills %}
+<h3>{{ category }}</h3>
+<p>{{ items | join(", ") }}</p>
 {% endfor %}
 ```
 
-## Data Structure
+### Hugo
 
-### Experience Entry
-```javascript
-{
-  title: "Senior Developer",
-  company: "Acme Inc",
-  location: "San Francisco, CA",
-  startDate: "2020-01",
-  endDate: null,  // null = current
-  type: "full-time",
-  description: "Building awesome things",
-  highlights: [
-    "Led team of 5 developers",
-    "Reduced build time by 50%"
-  ]
-}
+`content/resume.md`:
+
+```md
+---
+title: CV
+layout: resume
+---
 ```
 
-### Project Entry
-```javascript
-{
-  name: "My Awesome Project",
-  url: "https://github.com/user/project",
-  description: "A cool open source project",
-  technologies: ["Node.js", "React", "MongoDB"],
-  status: "active",
-  projectType: "personal",
-  startDate: "2023-06",
-  endDate: null
-}
+`layouts/_default/resume.html`:
+
+```go-html-template
+{{ define "main" }}
+{{ $url := "https://indiekit.example/cv/data.json" }}
+{{ with try (resources.GetRemote $url) }}
+  {{ with .Err }}
+    {{ errorf "CV: %s" . }}
+  {{ else with .Value }}
+    {{ $cv := . | transform.Unmarshal (dict "format" "json") }}
+    <h2>Experience</h2>
+    {{ range $cv.experience }}
+      <h3>{{ .title }}, {{ .company }}</h3>
+      <p>{{ .startDate }} – {{ .endDate | default "present" }}</p>
+      <p>{{ .description }}</p>
+    {{ end }}
+
+    <h2>Skills</h2>
+    {{ range $category, $items := $cv.skills }}
+      <h3>{{ $category }}</h3>
+      <p>{{ delimit $items ", " }}</p>
+    {{ end }}
+  {{ else }}
+    {{ errorf "CV: nothing at %s" $url }}
+  {{ end }}
+{{ end }}
+{{ end }}
 ```
 
-### Skills
-```javascript
-{
-  "Languages": ["JavaScript", "Python", "Go"],
-  "Frameworks": ["React", "Express", "Django"],
-  "Tools": ["Git", "Docker", "VS Code"]
-}
+Hugo lists the skill categories in alphabetical order, not in yours. It also keeps what it downloads: build with `--ignoreCache`, or set `maxAge` for `getresource` under [caches](https://gohugo.io/configuration/caches/).
+
+### Jekyll
+
+Jekyll cannot read an address itself. Download the file before each build:
+
+```sh
+curl -fsS https://indiekit.example/cv/data.json -o _data/cv.json
 ```
 
-### Education Entry
-```javascript
-{
-  degree: "Bachelor of Science in Computer Science",
-  institution: "University of Example",
-  location: "Boston, MA",
-  startDate: "2016-09",
-  endDate: "2020-05",
-  description: "Focus on distributed systems"
-}
+`resume.html`:
+
+```liquid
+---
+title: CV
+permalink: /resume/
+---
+<h2>Experience</h2>
+{% for job in site.data.cv.experience %}
+<h3>{{ job.title | escape }}, {{ job.company | escape }}</h3>
+<p>{{ job.startDate }} – {{ job.endDate | default: "present" }}</p>
+<p>{{ job.description | escape }}</p>
+{% endfor %}
+
+<h2>Skills</h2>
+{% for skill in site.data.cv.skills %}
+<h3>{{ skill[0] | escape }}</h3>
+<p>{{ skill[1] | join: ", " | escape }}</p>
+{% endfor %}
 ```
 
-### Language Entry
-```javascript
-{
-  name: "English",
-  level: "native"
-}
-```
+### On the same server
 
-## Operations
+If the server has a content directory at `/app/data/content`, as the Cloudron and Docker Compose images do, each save also writes the CV to `_data/cv.json` in it. A site built from that directory can read the file instead, and its file watcher sees the change.
 
-### Adding Entries
-- Use the "Add" buttons in each section
-- Fill out the form
-- Submit to save
-
-### Editing Entries
-- Click the "Edit" button next to any entry
-- Modify fields in the form
-- Submit to save changes
-
-### Deleting Entries
-- Click the "Delete" button next to any entry
-- Confirm deletion (if prompt exists)
-
-### Reordering Entries
-- Use "Move Up" / "Move Down" buttons
-- Changes save immediately
-
-### Skills Management
-- Add new skill categories with the "Add Category" button
-- Edit categories to rename or modify skills
-- Delete entire categories
-
-## File Writing
-
-The plugin writes CV data to a JSON file for Eleventy integration:
-
-**Location:** `{contentDir}/.indiekit/cv.json`
-
-**When:** After every save operation
-
-**Purpose:** Triggers Eleventy's file watcher to rebuild the site with updated CV data
-
-## Navigation
-
-The plugin adds itself to Indiekit's admin navigation:
-
-- **Menu Item:** "CV" (requires database)
-- **Shortcut Icon:** Briefcase in admin dashboard
-
-## Security
-
-- **Admin UI:** All CRUD operations require authentication
-- **Public API:** `/cv/data.json` is publicly accessible (read-only)
-- **No User Accounts:** One CV per Indiekit instance (not multi-tenant)
-
-## Common Use Cases
-
-### Portfolio Site
-Display your work experience and projects on your personal site using the public API and Eleventy integration.
-
-### Dynamic Homepage
-Use the homepage plugin to add CV sections to your homepage. Configure which sections to show and in what order.
-
-### JSON Resume Format
-Use the public API endpoint to generate a JSON Resume compatible format (may require transformation).
-
-## Troubleshooting
-
-### CV Data Not Appearing in Eleventy
-
-1. Check that `{contentDir}/.indiekit/cv.json` exists and has data
-2. Verify Eleventy's `_data/cv.js` is reading from the correct path
-3. Restart Eleventy's dev server if file watcher didn't trigger
-
-### Form Submission Loses Data
-
-- Ensure you're using the latest version
-- Check that hidden inputs don't use `| dump | safe` filter (causes issues with single quotes)
-- Verify `parseArrayField()` handles JSON strings
-
-### Homepage Sections Not Appearing
-
-- Confirm `@rmdes/indiekit-endpoint-site-config` is installed and loaded
-- Check plugin load order (CV plugin should load before site-config renders the homepage)
-- Verify `/cv/data.json` is accessible
-
-## Contributing
-
-Report issues at: https://github.com/rmdes/indiekit-endpoint-cv/issues
+For [`@rmdes/indiekit-endpoint-site-config`](https://github.com/rmdes/indiekit-endpoint-site-config), the plug-in also declares each section as a block to place on a page.
 
 ## License
 

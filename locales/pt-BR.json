@@ -1,7 +1,7 @@
 {
   "cv": {
     "title": "Editor de CV",
-    "description": "Gerencie os dados do seu CV/currículo. Esses dados podem ser exibidos na sua página inicial por meio do plugin Homepage Builder.",
+    "description": "Gerencie os dados do seu CV/currículo.",
     "saved": "Dados do CV salvos com sucesso.",
     "save": "Salvar alterações",
     "lastUpdated": "Última atualização",
