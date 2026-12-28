@@ -172,6 +172,12 @@ layout: resume
 
 Hugo lists the skill categories in alphabetical order, not in yours. It also keeps what it downloads: build with `--ignoreCache`, or set `maxAge` for `getresource` under [caches](https://gohugo.io/configuration/caches/).
 
+Hugo does not read from `localhost` or a private address by default. To try this with Indiekit on your own machine, allow its address:
+
+```sh
+HUGO_SECURITY_HTTP_URLS='^http://localhost:3000/' hugo --ignoreCache
+```
+
 ### Jekyll
 
 Jekyll cannot read an address itself. Download the file before each build:
